@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEPTH-01 · Order-Book Eye</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#03140e;--surface:#08221a;--border:#124434;--dim:#1a5a46;--muted:#24705a;
+  --soft:#3aa286;--bright:#78ccb4;--white:#aeeadc;--hi:#d6f8ee;
+  --green:#27c97a;--red:#e05050;--amber:#e8a020;--blue:#4a90d9;--emerald:#34d399;--purple:#a78bfa;
+}
+body{background:var(--bg);color:var(--white);font-family:'SF Mono','Fira Code','Courier New',monospace;font-size:11px;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.titlebar{background:#020c08;border-bottom:1px solid var(--border);padding:9px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.dots{display:flex;gap:6px}.dot{width:12px;height:12px;border-radius:50%}
+.agent-id{color:var(--soft);font-size:10px;letter-spacing:.1em;display:flex;align-items:center;gap:8px;flex:1;margin-left:6px}
+.badge{font-size:9px;padding:2px 8px;border-radius:3px;letter-spacing:.1em;font-weight:700}
+.b-live{background:rgba(39,201,122,.1);border:1px solid rgba(39,201,122,.25);color:var(--green)}
+.b-em{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.3);color:var(--emerald)}
+.b-warn{background:rgba(232,160,32,.1);border:1px solid rgba(232,160,32,.25);color:var(--amber)}
+#uptime{margin-left:auto;color:var(--muted);font-size:9px}
+.layout{display:grid;grid-template-columns:300px 1fr 250px;flex:1;overflow:hidden;min-height:0}
+.col{display:flex;flex-direction:column;overflow:hidden}
+.col-mid{border-left:1px solid var(--border);border-right:1px solid var(--border)}
+.phdr{background:#020c08;border-bottom:1px solid var(--border);padding:6px 10px;display:flex;align-items:center;gap:6px;color:var(--soft);font-size:9px;letter-spacing:.12em;flex-shrink:0}
+.phdr i{font-size:13px}
+.phdr-pill{margin-left:auto;font-size:8px;padding:1px 6px;border-radius:2px;background:rgba(52,211,153,.12);color:var(--emerald);border:1px solid rgba(52,211,153,.25)}
+.scroll{overflow-y:auto;flex:1}
+.scroll::-webkit-scrollbar{width:3px}
+.scroll::-webkit-scrollbar-thumb{background:var(--dim);border-radius:2px}
+.bk-row{padding:8px 10px;border-bottom:1px solid #051a12;cursor:pointer;transition:background .12s}
+.bk-row:hover{background:#0b2a20}
+.bk-row.sel{background:#0e3226;border-left:2px solid var(--emerald)}
+.bk-top{display:flex;align-items:center;gap:7px}
+.bk-coin{color:var(--hi);font-size:12px;font-weight:800;flex:1}
+.band-pill{font-size:7px;padding:1px 6px;border-radius:2px;font-weight:700}
+.band-DEEP{background:rgba(39,201,122,.12);color:var(--green);border:1px solid rgba(39,201,122,.3)}
+.band-OK{background:rgba(232,160,32,.1);color:var(--amber);border:1px solid rgba(232,160,32,.25)}
+.band-THIN{background:rgba(224,80,80,.12);color:var(--red);border:1px solid rgba(224,80,80,.3)}
+.bk-score{font-size:13px;font-weight:800}
+.bk-sub{font-size:8px;color:var(--muted);margin-top:3px}
+.detail{padding:12px 16px;border-bottom:1px solid var(--border);flex-shrink:0}
+.d-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
+.d-cell{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:7px 9px}
+.d-label{color:var(--muted);font-size:8px;letter-spacing:.08em}
+.d-val{color:var(--hi);font-size:12px;font-weight:800;margin-top:3px}
+.d-sub{font-size:8px;color:var(--muted);margin-top:2px}
+.slip-tbl{margin-top:10px;font-size:9px}
+.slip-hdr,.slip-row{display:grid;grid-template-columns:70px 1fr 1fr;gap:8px;padding:3px 0}
+.slip-hdr{color:var(--muted);font-size:8px;letter-spacing:.08em}
+.wall-line{font-size:9px;margin-top:6px;color:var(--bright)}
+.ev{display:flex;gap:7px;align-items:flex-start;padding:4px 10px;border-bottom:1px solid #04140e;animation:slide .2s ease}
+@keyframes slide{from{opacity:0;transform:translateX(-5px)}to{opacity:1;transform:none}}
+.ev-ts{color:var(--muted);font-size:8px;flex-shrink:0;margin-top:1px;min-width:50px}
+.ev-tag{font-size:8px;padding:1px 5px;border-radius:2px;flex-shrink:0;font-weight:700;min-width:48px;text-align:center}
+.ev-body{color:var(--bright);font-size:9px;line-height:1.5;flex:1}
+.ev-body b{color:var(--hi)}
+.t-book{background:rgba(52,211,153,.12);color:var(--emerald);border:1px solid rgba(52,211,153,.25)}
+.t-alert{background:rgba(232,160,32,.15);color:var(--amber);border:1px solid rgba(232,160,32,.3)}
+.t-sys{background:rgba(36,112,90,.25);color:var(--soft);border:1px solid var(--dim)}
+.alert-card{margin:7px;border:1px solid rgba(232,160,32,.3);border-radius:6px;padding:8px 10px}
+.ac-type{font-size:9px;font-weight:800;color:var(--amber)}
+.ac-body{font-size:8px;color:var(--soft);margin-top:4px;line-height:1.6}
+.scan-btn{margin:10px;padding:9px;border:1px solid rgba(52,211,153,.4);background:rgba(52,211,153,.1);color:var(--emerald);border-radius:5px;font-family:inherit;font-size:10px;font-weight:700;letter-spacing:.08em;cursor:pointer;transition:all .15s}
+.scan-btn:hover{background:rgba(52,211,153,.2)}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--border);flex-shrink:0}
+.stat-item{padding:7px 10px;border-right:1px solid var(--border);text-align:center}
+.stat-item:last-child{border-right:none}
+.stat-num{color:var(--hi);font-size:14px;font-weight:700}
+.stat-lbl{color:var(--muted);font-size:8px;margin-top:2px}
+.bottombar{background:#020c08;border-top:1px solid var(--border);padding:6px 16px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.bb{font-size:9px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.bb b{color:var(--soft)}.bb-sep{color:var(--dim)}
+.pulse{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.empty{padding:20px;text-align:center;color:var(--muted);font-size:10px;line-height:1.8}
+</style>
+</head>
+<body>
+
+<div class="titlebar">
+  <div class="dots"><div class="dot" style="background:#ff5f57"></div><div class="dot" style="background:#febc2e"></div><div class="dot" style="background:#28c840"></div></div>
+  <div class="agent-id">
+    <span style="color:var(--soft)">agent://</span><span style="color:var(--emerald)">DEPTH-01</span>
+    <span style="color:var(--dim)">—</span>
+    <span style="color:var(--muted)">Order-Book Eye · walls · imbalance · slippage forecasting</span>
+    <span class="badge b-live" id="main-badge">CONNECTING</span>
+    <span class="badge b-em">READ THE TAPE</span>
+  </div>
+  <span id="uptime">UP: 00:00:00</span>
+</div>
+
+<div class="layout">
+  <div class="col">
+    <div class="phdr"><i class="ti ti-stack-2"></i> LIQUIDITY BOARD <span class="phdr-pill" id="bk-count">0</span></div>
+    <div class="scroll" id="bk-list"><div class="empty"><span class="pulse" style="margin-right:6px"></span>Reading order books...</div></div>
+  </div>
+
+  <div class="col col-mid">
+    <div class="detail" id="detail"><div style="color:var(--muted);font-size:10px;padding:6px 0">Select a market to inspect its book</div></div>
+    <div class="phdr"><i class="ti ti-satellite"></i> TAPE EVENT BUS <span class="phdr-pill" id="ev-count">0 events</span></div>
+    <div class="scroll" id="event-stream"><div class="empty">Connecting...</div></div>
+    <div class="stats-row">
+      <div class="stat-item"><div class="stat-num" id="st-cycles">0</div><div class="stat-lbl">cycles</div></div>
+      <div class="stat-item"><div class="stat-num" id="st-alerts">0</div><div class="stat-lbl">alerts</div></div>
+      <div class="stat-item"><div class="stat-num" id="st-books">0</div><div class="stat-lbl">books</div></div>
+      <div class="stat-item"><div class="stat-num" id="st-gecko" style="color:var(--red)">OFF</div><div class="stat-lbl">network link</div></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="phdr"><i class="ti ti-wall"></i> TAPE ALERTS</div>
+    <div class="scroll" id="alert-list"><div class="empty">Walls, imbalances and liquidity drops appear here</div></div>
+    <button class="scan-btn" onclick="scanNow()"><i class="ti ti-eye"></i> READ NOW</button>
+  </div>
+</div>
+
+<div class="bottombar">
+  <div class="bb"><span class="pulse" id="bb-pulse"></span> <b id="bb-status">CONNECTING</b></div>
+  <span class="bb-sep">|</span>
+  <div class="bb">THIN MARKETS <b id="bb-thin">—</b></div>
+  <span class="bb-sep">|</span>
+  <div class="bb">GECKO <b id="bb-gecko" style="color:var(--red)">OFFLINE</b></div>
+  <span class="bb-sep">|</span>
+  <div class="bb" style="margin-left:auto">DEPTH-01 v1.0.0 · Railway</div>
+</div>
+
+<script>
+let ws=null, books={}, selected=null, evTotal=0, alertTotal=0, uptimeSec=0;
+
+function ts(){return new Date().toLocaleTimeString('en-US',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function fmtB(n){if(!n&&n!==0)return '—';return n>=1e9?'$'+(n/1e9).toFixed(2)+'B':n>=1e6?'$'+(n/1e6).toFixed(1)+'M':'$'+Math.round(n/1000)+'K'}
+function scoreColor(s){return s>=70?'var(--green)':s>=40?'var(--amber)':'var(--red)'}
+function slipFmt(v){return v==null?'<span style="color:var(--red)">too thin</span>':v.toFixed(1)+' bps'}
+
+function pushEvent(type,tagClass,body){
+  const s=document.getElementById('event-stream');
+  if(s.children.length===1&&s.children[0].className==='empty')s.innerHTML='';
+  const d=document.createElement('div');d.className='ev';
+  d.innerHTML=`<span class="ev-ts">${ts()}</span><span class="ev-tag ${tagClass}">${type}</span><span class="ev-body">${body}</span>`;
+  s.insertBefore(d,s.firstChild);
+  if(s.children.length>70)s.removeChild(s.lastChild);
+  evTotal++;document.getElementById('ev-count').textContent=evTotal+' events';
+}
+
+function renderBoard(){
+  const el=document.getElementById('bk-list');
+  const list=Object.values(books).sort((a,b)=>b.liqScore-a.liqScore);
+  if(!list.length)return;
+  el.innerHTML='';
+  list.forEach(b=>{
+    const row=document.createElement('div');
+    row.className='bk-row'+(selected===b.coin?' sel':'');
+    row.onclick=()=>{selected=b.coin;renderBoard();showBook(b);};
+    row.innerHTML=`
+      <div class="bk-top"><span class="bk-coin">${b.coin}</span><span class="band-pill band-${b.band}">${b.band}</span><span class="bk-score" style="color:${scoreColor(b.liqScore)};margin-left:auto">${b.liqScore}</span></div>
+      <div class="bk-sub">spread ${b.spreadBps}bps · 1% depth ${fmtB(b.depth1)} · ${b.imbLabel.replace('_',' ')}${b.walls.length?' · '+b.walls.length+' wall'+(b.walls.length>1?'s':''):''}</div>`;
+    el.appendChild(row);
+  });
+  document.getElementById('bk-count').textContent=list.length+' books';
+  document.getElementById('st-books').textContent=list.length;
+  const thin=list.filter(b=>b.band==='THIN').length;
+  document.getElementById('bb-thin').textContent=thin;
+  document.getElementById('bb-thin').style.color=thin>0?'var(--amber)':'var(--green)';
+}
+
+function showBook(b){
+  document.getElementById('detail').innerHTML=`
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:16px;font-weight:800;color:var(--hi)">${b.coin}</span>
+      <span style="font-size:9px;color:var(--muted)">mid ${b.mid} · spread ${b.spreadBps}bps</span>
+      <span class="band-pill band-${b.band}" style="margin-left:auto;font-size:9px">${b.band} · SCORE ${b.liqScore}</span>
+    </div>
+    <div class="d-grid">
+      <div class="d-cell"><div class="d-label">±0.5% DEPTH</div><div class="d-val">${fmtB(b.depth05)}</div></div>
+      <div class="d-cell"><div class="d-label">±1% DEPTH</div><div class="d-val">${fmtB(b.depth1)}</div><div class="d-sub">bid ${fmtB(b.bid1Usd)} / ask ${fmtB(b.ask1Usd)}</div></div>
+      <div class="d-cell"><div class="d-label">±2% DEPTH</div><div class="d-val">${fmtB(b.depth2)}</div></div>
+      <div class="d-cell"><div class="d-label">IMBALANCE</div><div class="d-val" style="color:${b.imbalance>0.15?'var(--green)':b.imbalance<-0.15?'var(--red)':'var(--hi)'}">${(b.imbalance*100).toFixed(0)}%</div><div class="d-sub">${b.imbLabel.replace('_',' ')}</div></div>
+    </div>
+    <div class="slip-tbl">
+      <div class="slip-hdr"><span>ORDER SIZE</span><span>BUY SLIPPAGE</span><span>SELL SLIPPAGE</span></div>
+      <div class="slip-row"><span>$10k</span><span>${slipFmt(b.slip.buy10k)}</span><span>${slipFmt(b.slip.sell10k)}</span></div>
+      <div class="slip-row"><span>$50k</span><span>${slipFmt(b.slip.buy50k)}</span><span>${slipFmt(b.slip.sell50k)}</span></div>
+      <div class="slip-row"><span>$250k</span><span>${slipFmt(b.slip.buy250k)}</span><span>${slipFmt(b.slip.sell250k)}</span></div>
+    </div>
+    ${b.walls.length?`<div class="wall-line">🧱 ${b.walls.map(w=>`${w.side} ${fmtB(w.usd)} at ${w.px} (${w.distPct>0?'+':''}${w.distPct}%)`).join(' · ')}</div>`:''}`;
+}
+
+function addAlert(d){
+  const el=document.getElementById('alert-list');
+  if(el.children.length===1&&el.children[0].className==='empty')el.innerHTML='';
+  const c=document.createElement('div');c.className='alert-card';
+  c.innerHTML=`<div class="ac-type">${d.type}</div>
+    <div class="ac-body"><b style="color:var(--hi)">${d.asset}</b> — ${d.message}<br><span style="color:var(--emerald)">${d.recommendation||''}</span></div>`;
+  el.insertBefore(c,el.firstChild);
+  if(el.children.length>25)el.removeChild(el.lastChild);
+}
+
+function scanNow(){if(ws?.readyState===1)ws.send(JSON.stringify({type:'SCAN'}));}
+
+function handleEvent(ev){
+  const d=ev.data;
+  switch(ev.topic){
+    case 'depth.handshake':
+      setStatus('LIVE','var(--green)');
+      document.getElementById('bb-gecko').textContent=d.geckoConnected?'LIVE':'OFFLINE';
+      document.getElementById('bb-gecko').style.color=d.geckoConnected?'var(--green)':'var(--red)';
+      document.getElementById('st-gecko').textContent=d.geckoConnected?'ON':'OFF';
+      document.getElementById('st-gecko').style.color=d.geckoConnected?'var(--green)':'var(--red)';
+      if(d.books){books=d.books;renderBoard();}
+      if(d.stats){document.getElementById('st-cycles').textContent=d.stats.cycles||0;
+        alertTotal=d.stats.alerts||0;document.getElementById('st-alerts').textContent=alertTotal;}
+      pushEvent('SYS','t-sys','Connected to <b>DEPTH-01</b> — reading the tape');
+      break;
+    case 'depth.book':
+      books[d.coin]=d;renderBoard();
+      if(selected===d.coin)showBook(d);
+      pushEvent('BOOK','t-book',`<b>${d.coin}</b> score ${d.liqScore} · ${d.spreadBps}bps · 1% ${fmtB(d.depth1)} · ${d.imbLabel.replace('_',' ')}`);
+      break;
+    case 'depth.alert':
+      alertTotal++;document.getElementById('st-alerts').textContent=alertTotal;
+      addAlert(d);
+      pushEvent('ALERT','t-alert',`<b>${d.asset}</b> ${d.type} — ${d.message.slice(0,95)}`);
+      break;
+    case 'depth.cycle.complete':
+      document.getElementById('st-cycles').textContent=d.cycle;
+      pushEvent('SYS','t-sys',`Cycle #${d.cycle} — <b>${d.books}</b> books · ${d.thin} thin · ${d.walls} walls standing`);
+      break;
+    case 'depth.error':pushEvent('ALERT','t-alert',`<b>ERROR:</b> ${d.message}`);break;
+    case 'depth.gecko.connected':
+      document.getElementById('bb-gecko').textContent='LIVE';document.getElementById('bb-gecko').style.color='var(--green)';
+      document.getElementById('st-gecko').textContent='ON';document.getElementById('st-gecko').style.color='var(--green)';
+      break;
+  }
+}
+
+function setStatus(txt,col){
+  const b=document.getElementById('main-badge');
+  b.textContent=txt;b.className='badge '+(txt==='LIVE'?'b-live':'b-warn');
+  document.getElementById('bb-status').textContent=txt;
+  document.getElementById('bb-pulse').style.background=col;
+}
+
+function connect(){
+  const proto=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(`${proto}://${location.host}/?agent=DASHBOARD`);
+  ws.onopen=()=>setStatus('LIVE','var(--green)');
+  ws.onmessage=e=>{try{handleEvent(JSON.parse(e.data));}catch(err){}};
+  ws.onclose=()=>{setStatus('RECONNECTING','var(--amber)');setTimeout(connect,4000);};
+  ws.onerror=()=>setStatus('ERROR','var(--red)');
+  setInterval(()=>{if(ws?.readyState===1)ws.send(JSON.stringify({type:'PING'}));},20000);
+}
+
+setInterval(()=>{
+  uptimeSec++;
+  const h=Math.floor(uptimeSec/3600).toString().padStart(2,'0');
+  const m=Math.floor((uptimeSec%3600)/60).toString().padStart(2,'0');
+  const s=(uptimeSec%60).toString().padStart(2,'0');
+  document.getElementById('uptime').textContent=`UP: ${h}:${m}:${s}`;
+},1000);
+
+connect();
+</script>
+</body>
+</html>
